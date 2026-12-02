@@ -48,6 +48,11 @@ stopifnot(all(total > 0), all(colSums(counts) > 0))
 test <- fisher.test(counts, alternative = "two.sided", conf.level = 1 - alpha)
 share <- unname(five_star / total)
 gap <- share[1] - share[2]
+result <- data.frame(
+  restaurant = restaurants, five_star = unname(five_star),
+  below_five = unname(counts[, "Below five stars"]), total = unname(total),
+  proportion = share
+)
 audit <- data.frame(
   stage = c("CSV rows", "Candidate restaurant rows", "Valid timestamps",
             "Overlapping days", "Distinct rows", "Valid ratings", "Named reviewers",
@@ -62,12 +67,29 @@ stats <- data.frame(
 )
 
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
+write.csv(result, file.path(out_dir, "review_counts.csv"), row.names = FALSE)
 write.csv(audit, file.path(out_dir, "sample_flow.csv"), row.names = FALSE)
 write.csv(stats, file.path(out_dir, "test_summary.csv"), row.names = FALSE)
+
+pdf(file.path(out_dir, "five_star_proportions.pdf"), width = 6.5, height = 3.35,
+    family = "Helvetica", useDingbats = FALSE)
+par(mar = c(4.7, 4.8, 2.5, 1.3), las = 1)
+positions <- barplot(100 * share, ylim = c(0, 108), axes = FALSE,
+                     col = c("#176B74", "#61778F"), border = NA,
+                     main = "Five-star reviews by restaurant", ylab = "Eligible reviews (%)")
+axis(2, at = seq(0, 100, by = 20))
+axis(1, at = positions, labels = short_names, tick = FALSE, cex.axis = 0.87)
+abline(h = 0, col = "#5B6573")
+text(positions, 100 * share + 6, sprintf("%.1f%% (%d/%d)", 100 * share, five_star, total),
+     font = 2, cex = 0.84)
+mtext("Restaurant", side = 1, line = 3.5, las = 0)
+invisible(dev.off())
 
 cat(R.version.string, "\n")
 cat("Analysis period:", format(start), "to", format(end), "inclusive\n\n")
 print(audit, row.names = FALSE)
+cat("\nObserved counts\n")
+print(addmargins(counts))
 cat("\nExpected counts under equal proportions\n")
 print(round(expected, 3))
 print(test)
