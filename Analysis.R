@@ -36,6 +36,18 @@ shared <- intersect(per_venue$handle[per_venue$Restaurant == restaurants[1]],
 eligible <- subset(per_venue, !handle %in% shared)
 stopifnot(!anyDuplicated(eligible$handle))
 
+counts <- table(Restaurant = factor(eligible$Restaurant, levels = restaurants),
+                Rating = factor(eligible$rating == 5, levels = c(TRUE, FALSE),
+                                labels = c("Five star", "Below five stars")))
+total <- rowSums(counts)
+five_star <- counts[, "Five star"]
+expected <- outer(total, colSums(counts)) / sum(counts)
+stopifnot(all(total > 0), all(colSums(counts) > 0))
+
+# An expected count below five favours the exact test for this 2 x 2 table.
+test <- fisher.test(counts, alternative = "two.sided", conf.level = 1 - alpha)
+share <- unname(five_star / total)
+gap <- share[1] - share[2]
 audit <- data.frame(
   stage = c("CSV rows", "Candidate restaurant rows", "Valid timestamps",
             "Overlapping days", "Distinct rows", "Valid ratings", "Named reviewers",
@@ -43,8 +55,23 @@ audit <- data.frame(
   rows = c(nrow(reviews), nrow(pair), sum(!is.na(pair$stamp)), nrow(window),
            nrow(unique_rows), nrow(rated), nrow(named), nrow(per_venue), nrow(eligible))
 )
+stats <- data.frame(
+  start = start, end = end, gap = gap, odds_ratio = unname(test$estimate),
+  or_ci_low = test$conf.int[1], or_ci_high = test$conf.int[2], p_value = test$p.value,
+  min_expected = min(expected), alpha = alpha, shared_names = length(shared)
+)
 
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 write.csv(audit, file.path(out_dir, "sample_flow.csv"), row.names = FALSE)
+write.csv(stats, file.path(out_dir, "test_summary.csv"), row.names = FALSE)
+
+cat(R.version.string, "\n")
 cat("Analysis period:", format(start), "to", format(end), "inclusive\n\n")
 print(audit, row.names = FALSE)
+cat("\nExpected counts under equal proportions\n")
+print(round(expected, 3))
+print(test)
+cat(sprintf("Difference (AB's minus 3B's): %.2f percentage points\n", 100 * gap))
+cat(sprintf("95%% exact odds ratio interval: [%.3f, %.3f]\n",
+            test$conf.int[1], test$conf.int[2]))
+cat("Decision at 5%:", if (test$p.value < alpha) "reject H0" else "fail to reject H0", "\n")
