@@ -26,4 +26,4 @@ Over the overlapping window (`2019-05-07` to `2019-05-23`), the difference in fi
 - Shakib Hossain (`shakib-cs`)
 - MD Fahminul Islam Fahim (`Fahminul1`)
 - Iqbal Hossain (`Iqbal156`)
-- `minhaj25047617`
+- Syed Minhaj Ahmad (`minhaj25047617`)
